@@ -1,0 +1,68 @@
+# LedgerAsk
+
+Ask questions about your bank transactions in plain English.
+
+> How much did I spend on food last month?
+> Show payments above ₹5,000 to Amazon
+
+Claude works out which Java method to call. Java does the lookup and the arithmetic, and the page shows each
+lookup next to the answer so the figures can be checked.
+
+![LedgerAsk answering a question in demo mode](docs/screenshot.png)
+
+All customers and transactions in this project are made up.
+
+## Run it
+
+You need Java 25. No API key is needed for demo mode, which uses simple keyword matching instead of AI.
+
+    ./mvnw spring-boot:run
+
+Open http://localhost:8090 and log in with a demo customer: `asha` / `asha-demo` or `ravi` / `ravi-demo`.
+
+For real AI answers, set `ANTHROPIC_API_KEY` and use the `claude` profile (each question costs a little):
+
+    ./mvnw spring-boot:run -Dspring-boot.run.profiles=claude
+
+`LEDGERASK_MODEL` changes the model. The default is `claude-opus-5-6`.
+
+## How it works
+
+    question -> AskController -> AskService -> Assistant (Claude or demo)
+                                    |               |
+                                 AuditLog      LedgerTools -> LedgerService -> database
+
+- **The AI can't choose the customer.** `LedgerTools` is created per question and tied to the logged-in user. It
+  has no customer parameter, so no wording of a question can reach someone else's data.
+- **Read-only.** The AI has three lookups: balances, total spent and find transactions. None changes data.
+- **Exact money.** Amounts are `BigDecimal`, and totals are added up by the database, not by the AI.
+- **Audit log.** Every question is saved with the lookups it ran and whether it was answered. See `/api/audit`.
+- **Incomplete replies are rejected.** If Claude stops early, the customer gets an error, not half an answer.
+
+## API
+
+All endpoints need a login and only return the logged-in customer's data.
+
+| Endpoint | What it does |
+|---|---|
+| `POST /api/ask` | Answers `{"question": "..."}` |
+| `GET /api/accounts` | Balances |
+| `GET /api/transactions` | Filters: `from`, `to`, `category`, `direction`, `merchant`, `minAmount` |
+| `GET /api/audit` | The customer's last 20 questions |
+
+## Tests
+
+    ./mvnw test
+
+The Claude tests run the real Spring AI client against a local stand-in server, so they need no key and cost nothing.
+They check the tool-calling round trip, not the quality of Claude's answers.
+
+## Limits
+
+- The database is in memory, so data resets on restart.
+- There is no limit on how many questions a customer can ask, so don't put the `claude` profile on the internet as is.
+- In `claude` mode, the question and the lookup results are sent to Anthropic's API.
+
+## Tech
+
+Java 25, Spring Boot, Spring AI, Spring Security, Spring Data JPA, Flyway, H2, JUnit, GitHub Actions
