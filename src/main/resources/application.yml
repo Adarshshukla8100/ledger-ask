@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: ledger-ask
+  datasource:
+    url: jdbc:h2:mem:ledger
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate # Flyway owns the schema
+  ai:
+    model:
+      chat: none # no AI by default; the "claude" profile switches it on
+
+server:
+  port: 8090
+  address: 127.0.0.1 # demo logins are public, so only this computer can connect
+
+ledgerask:
+  zone: Asia/Kolkata
+  demo-data: true
