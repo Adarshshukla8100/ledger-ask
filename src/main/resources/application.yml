@@ -2,7 +2,7 @@ spring:
   application:
     name: ledger-ask
   datasource:
-    url: jdbc:h2:mem:ledger
+    url: jdbc:h2:mem:ledger;DB_CLOSE_DELAY=-1 # keep the data even if every connection closes
   jpa:
     open-in-view: false
     hibernate:

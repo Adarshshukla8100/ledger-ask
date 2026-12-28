@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,11 +32,23 @@ class LedgerAskTests {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    HikariDataSource dataSource;
 
     @Test
     void demoCustomerCanLogInAndWrongPasswordCannot() throws Exception {
         mvc.perform(formLogin().user("asha").password("asha-demo")).andExpect(authenticated().withUsername("asha"));
         mvc.perform(formLogin().user("asha").password("wrong")).andExpect(unauthenticated());
+    }
+
+    /** Every pooled connection can close at once, for example after the computer sleeps. */
+    @Test
+    void customersCanStillLogInAfterAllDatabaseConnectionsClose() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            dataSource.getHikariPoolMXBean().softEvictConnections();
+            Thread.sleep(200);
+        }
+        mvc.perform(formLogin().user("asha").password("asha-demo")).andExpect(authenticated().withUsername("asha"));
     }
 
     @Test
