@@ -23,7 +23,7 @@ class SecurityConfig {
     SecurityFilterChain security(HttpSecurity http) throws Exception {
         return http
                 .authorizeHttpRequests(r -> r
-                        .requestMatchers("/login", "/login.html", "/login.js", "/style.css").permitAll()
+                        .requestMatchers("/login", "/login.html", "/login.js", "/style.css", "/actuator/health").permitAll()
                         .anyRequest().authenticated())
                 .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/", true)
                         // A broken database must not look like a wrong password.

@@ -1,6 +1,7 @@
 package io.github.adarshshukla.ledgerask;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
@@ -132,6 +133,28 @@ class LedgerAskTests {
         mvc.perform(get("/api/me")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/me").with(user("asha"))).andExpect(jsonPath("$.username").value("asha"));
         mvc.perform(formLogin().user("asha").password("wrong")).andExpect(redirectedUrl("/login?error"));
+    }
+
+    @Test
+    void apiDocsListTheEndpointsButNeedLogin() throws Exception {
+        mvc.perform(get("/v3/api-docs").accept(MediaType.TEXT_HTML)).andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/v3/api-docs").with(user("asha"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.info.title").value("LedgerAsk API"))
+                .andExpect(jsonPath("$.paths.keys()", containsInAnyOrder("/api/ask", "/api/me", "/api/accounts",
+                        "/api/transactions", "/api/spending", "/api/audit")))
+                // The customer comes from the login, so it must never be offered as a parameter.
+                .andExpect(jsonPath("$.paths['/api/accounts'].get.parameters").doesNotExist());
+        mvc.perform(get("/swagger-ui/index.html").with(user("asha"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void healthIsPublicButDetailsNeedLogin() throws Exception {
+        mvc.perform(get("/actuator/health")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.components").doesNotExist());
+        mvc.perform(get("/actuator/health").with(user("asha")))
+                .andExpect(jsonPath("$.components.db.status").value("UP"));
+        mvc.perform(get("/actuator/env").with(user("asha"))).andExpect(status().isNotFound());
     }
 
     @Test

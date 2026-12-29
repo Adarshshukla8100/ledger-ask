@@ -15,6 +15,16 @@ server:
   port: 8090
   address: 127.0.0.1 # demo logins are public, so only this computer can connect
 
+management:
+  endpoint:
+    health:
+      show-details: when-authorized # everyone sees UP or DOWN; logged-in users also see why
+
+springdoc:
+  swagger-ui:
+    csrf:
+      enabled: true # lets "Try it out" send POST requests
+
 ledgerask:
   zone: Asia/Kolkata
   demo-data: true

@@ -9,6 +9,8 @@ import java.util.List;
 
 import io.github.adarshshukla.ledgerask.ledger.LedgerService.AccountView;
 import io.github.adarshshukla.ledgerask.ledger.LedgerService.SearchResult;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** The same lookups as plain REST endpoints, with no AI involved. */
 @RestController
+@Tag(name = "Ledger", description = "The logged-in customer's money")
 class LedgerController {
 
     private final LedgerService ledger;
@@ -28,16 +31,19 @@ class LedgerController {
         this.clock = clock;
     }
 
+    @Operation(summary = "The logged-in username")
     @GetMapping("/api/me")
     Me me(Principal customer) {
         return new Me(customer.getName());
     }
 
+    @Operation(summary = "Account balances")
     @GetMapping("/api/accounts")
     List<AccountView> accounts(Principal customer) {
         return ledger.accounts(customer.getName());
     }
 
+    @Operation(summary = "Newest transactions that match every filter given, at most 50")
     @GetMapping("/api/transactions")
     SearchResult transactions(Principal customer,
             @RequestParam(required = false) LocalDate from,
@@ -51,6 +57,7 @@ class LedgerController {
     }
 
     /** Without a month, shows last month, because this month is usually only part-way through. */
+    @Operation(summary = "Spending per category for one month (default: last month)")
     @GetMapping("/api/spending")
     Spending spending(Principal customer, @RequestParam(required = false) YearMonth month) {
         var latest = YearMonth.now(clock);
