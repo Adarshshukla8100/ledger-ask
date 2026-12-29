@@ -103,7 +103,7 @@ async function ask(question) {
 }
 
 async function showRecent() {
-  const asked = [...new Set((await load('/api/audit')).map(entry => entry.question))].slice(0, 5);
+  const asked = [...new Set((await load('/api/audit')).filter(entry => entry.mode !== 'mcp').map(entry => entry.question))].slice(0, 5);
   $('recent').hidden = asked.length === 0;
   $('recent-list').replaceChildren(...asked.map(question =>
     el('li', {}, el('button', { type: 'button', textContent: question, onclick: () => ask(question) }))));

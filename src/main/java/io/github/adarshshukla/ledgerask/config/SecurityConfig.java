@@ -3,10 +3,12 @@ package io.github.adarshshukla.ledgerask.config;
 import io.github.adarshshukla.ledgerask.ledger.CustomerRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -18,6 +20,21 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 
 @Configuration
 class SecurityConfig {
+
+    /** AI apps can't use the login page, so /mcp takes a username and password with every request, and no cookies. */
+    @Bean
+    @Order(1)
+    SecurityFilterChain mcpSecurity(HttpSecurity http) throws Exception {
+        return http
+                .securityMatcher("/mcp/**")
+                .authorizeHttpRequests(r -> r.anyRequest().authenticated())
+                // A plain 401 means browsers never ask for, or remember, this login.
+                .httpBasic(b -> b.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // Safe to switch off: with no cookies and no remembered login, another site has nothing to misuse.
+                .csrf(csrf -> csrf.disable())
+                .build();
+    }
 
     @Bean
     SecurityFilterChain security(HttpSecurity http) throws Exception {

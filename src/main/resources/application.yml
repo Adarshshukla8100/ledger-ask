@@ -10,6 +10,13 @@ spring:
   ai:
     model:
       chat: none # no AI by default; the "claude" profile switches it on
+    mcp:
+      server:
+        name: ledger-ask
+        protocol: STATELESS # every request is checked on its own
+        instructions: >-
+          Read-only access to the logged-in customer's bank transactions, in Indian rupees.
+          Use totalSpent for totals instead of adding up transactions yourself.
 
 server:
   port: 8090
@@ -19,6 +26,9 @@ management:
   endpoint:
     health:
       show-details: when-authorized # everyone sees UP or DOWN; logged-in users also see why
+  health:
+    diskspace:
+      enabled: false # its details include a folder path on this computer
 
 springdoc:
   swagger-ui:

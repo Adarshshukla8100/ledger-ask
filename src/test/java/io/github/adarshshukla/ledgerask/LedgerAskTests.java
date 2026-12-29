@@ -9,12 +9,15 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -28,8 +31,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -153,8 +158,49 @@ class LedgerAskTests {
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.components").doesNotExist());
         mvc.perform(get("/actuator/health").with(user("asha")))
-                .andExpect(jsonPath("$.components.db.status").value("UP"));
+                .andExpect(jsonPath("$.components.db.status").value("UP"))
+                .andExpect(content().string(not(containsString("path"))));
         mvc.perform(get("/actuator/env").with(user("asha"))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void mcpNeedsAPasswordEvenWithABrowserSession() throws Exception {
+        var request = """
+                {"jsonrpc":"2.0","id":1,"method":"tools/list"}""";
+        mvc.perform(mcp(request)).andExpect(status().isUnauthorized())
+                .andExpect(header().doesNotExist("WWW-Authenticate"));
+        mvc.perform(mcp(request).with(httpBasic("asha", "wrong"))).andExpect(status().isUnauthorized());
+        var session = (MockHttpSession) mvc.perform(formLogin().user("asha").password("asha-demo")).andReturn()
+                .getRequest().getSession();
+        mvc.perform(mcp(request).session(session)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void mcpOffersOnlyTheThreeReadOnlyLookups() throws Exception {
+        mvc.perform(mcp("""
+                {"jsonrpc":"2.0","id":1,"method":"tools/list"}""").with(httpBasic("asha", "asha-demo")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.tools[*].name",
+                        containsInAnyOrder("accountBalances", "totalSpent", "findTransactions")))
+                .andExpect(jsonPath("$.result.tools[*].annotations.readOnlyHint", everyItem(is(true))))
+                // No tool may let the AI say whose money to look at.
+                .andExpect(content().string(not(containsString("username"))));
+    }
+
+    @Test
+    void mcpAnswersForTheLoggedInCustomerAndIsAudited() throws Exception {
+        callTool("asha", "totalSpent", "{\"from\":\"2026-02-01\",\"to\":\"2026-02-28\",\"category\":\"FOOD\"}")
+                .andExpect(jsonPath("$.result.content[0].text").value("2760.75"));
+        callTool("ravi", "accountBalances", "{}")
+                .andExpect(jsonPath("$.result.content[0].text", containsString("12040.00")))
+                .andExpect(jsonPath("$.result.content[0].text", containsString("ravi")))
+                .andExpect(jsonPath("$.result.content[0].text", not(containsString("84250.75"))));
+        mvc.perform(get("/api/audit").with(user("ravi")))
+                .andExpect(jsonPath("$[0].mode").value("mcp"))
+                .andExpect(jsonPath("$[0].lookups", containsString("accountBalances")));
+        callTool("asha", "findTransactions", "{\"from\":\"2026-03-01\",\"to\":\"2026-02-01\"}")
+                .andExpect(jsonPath("$.result.isError").value(true));
+        mvc.perform(get("/api/audit").with(user("asha"))).andExpect(jsonPath("$[0].outcome").value("FAILED"));
     }
 
     @Test
@@ -177,6 +223,17 @@ class LedgerAskTests {
         mvc.perform(get("/api/audit").with(user("asha")))
                 .andExpect(jsonPath("$[*].lookups", everyItem(not(containsString("980.00")))));
         mvc.perform(get("/api/audit").with(user("nobody"))).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    private ResultActions callTool(String username, String tool, String arguments) throws Exception {
+        return mvc.perform(mcp("""
+                {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"%s","arguments":%s}}"""
+                .formatted(tool, arguments)).with(httpBasic(username, username + "-demo"))).andExpect(status().isOk());
+    }
+
+    private static MockHttpServletRequestBuilder mcp(String json) {
+        return post("/mcp").contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM).content(json);
     }
 
     private ResultActions ask(String username, String question) throws Exception {

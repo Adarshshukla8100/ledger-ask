@@ -41,9 +41,26 @@ For real AI answers, set `ANTHROPIC_API_KEY` and use the `claude` profile (each 
 - **Audit log.** Every question is saved with the lookups it ran and whether it was answered. See `/api/audit`.
 - **Incomplete replies are rejected.** If Claude stops early, the customer gets an error, not half an answer.
 
+## Use it from another AI app (MCP)
+
+LedgerAsk is also a [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI app such as Claude Code
+can call the same three read-only lookups. LedgerAsk needs no API key for this, because the other app brings the AI.
+
+With LedgerAsk running, in Git Bash, macOS or Linux (this uses the demo customer `asha`):
+
+    claude mcp add --transport http ledger-ask http://localhost:8090/mcp \
+      --header "Authorization: Basic $(printf 'asha:asha-demo' | base64)"
+
+Then ask Claude Code: *Using ledger-ask, how much did I spend on food last month?*
+
+Every request needs the customer's login, no tool accepts a customer name, and each call is in the audit log. A
+username and password is fine for a demo on one computer. A public server should use HTTPS and OAuth 2 instead.
+
 ## API
 
-All endpoints need a login and only return the logged-in customer's data.
+Browse and try every endpoint at http://localhost:8090/swagger-ui/index.html after logging in.
+
+Except for the health check, all endpoints need a login and only return the logged-in customer's data.
 
 | Endpoint | What it does |
 |---|---|
@@ -53,6 +70,8 @@ All endpoints need a login and only return the logged-in customer's data.
 | `GET /api/spending` | Spending per category for one `month`, such as `2026-11`. The default is last month |
 | `GET /api/me` | The logged-in username |
 | `GET /api/audit` | The customer's last 20 questions |
+| `POST /mcp` | MCP server for AI apps |
+| `GET /actuator/health` | `UP` or `DOWN`. Logged-in users also see details, such as the database |
 
 ## Tests
 
@@ -69,4 +88,4 @@ They check the tool-calling round trip, not the quality of Claude's answers.
 
 ## Tech
 
-Java 25, Spring Boot, Spring AI, Spring Security, Spring Data JPA, Flyway, H2, JUnit, GitHub Actions
+Java 25, Spring Boot, Spring AI, MCP, OpenAPI (Swagger), Actuator, Spring Security, Spring Data JPA, Flyway, H2, JUnit, GitHub Actions
