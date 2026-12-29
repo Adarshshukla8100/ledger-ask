@@ -4,32 +4,57 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LedgerAsk</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
     <h1>LedgerAsk</h1>
+    <span id="who"></span>
     <button id="logout" type="button">Log out</button>
   </header>
   <main>
-    <section id="accounts" aria-label="Your accounts"></section>
-    <form id="ask">
-      <label for="question">Ask about your transactions</label>
-      <div class="row">
-        <input id="question" maxlength="300" required autocomplete="off" placeholder="How much did I spend on food last month?">
-        <button>Ask</button>
-      </div>
-      <div class="examples">
-        <button type="button">How much did I spend on food last month?</button>
-        <button type="button">Show payments above ₹5,000 to Amazon</button>
-        <button type="button">What is my balance?</button>
-      </div>
-    </form>
-    <section id="result" aria-live="polite" hidden>
-      <p id="answer"></p>
-      <p id="mode"></p>
-      <ul id="lookups"></ul>
-    </section>
+    <div class="ask-side">
+      <section id="accounts" aria-label="Your accounts"></section>
+      <form id="ask">
+        <label for="question">Ask about your transactions</label>
+        <div class="row">
+          <input id="question" maxlength="300" required autocomplete="off" placeholder="How much did I spend on food last month?">
+          <button>Ask</button>
+        </div>
+        <div class="chips" id="examples">
+          <button type="button">How much did I spend on food last month?</button>
+          <button type="button">Show payments above ₹5,000 to Amazon</button>
+          <button type="button">What is my balance?</button>
+        </div>
+      </form>
+      <section id="chat" role="log" aria-label="Questions and answers" tabindex="0" hidden></section>
+      <section id="recent" hidden>
+        <h2>Recent questions</h2>
+        <ul id="recent-list"></ul>
+      </section>
+    </div>
+    <div class="ledger-side">
+      <section aria-labelledby="spending-title">
+        <div class="title">
+          <h2 id="spending-title">Spending</h2>
+          <div class="months">
+            <button id="earlier" type="button" aria-label="Earlier month">‹</button>
+            <span id="month" aria-live="polite"></span>
+            <button id="later" type="button" aria-label="Later month">›</button>
+          </div>
+        </div>
+        <p id="spent"></p>
+        <div id="chart"></div>
+      </section>
+      <section aria-labelledby="list-title">
+        <h2 id="list-title">Transactions</h2>
+        <input id="merchant" type="search" aria-label="Search by merchant" placeholder="Search by merchant" autocomplete="off">
+        <div class="chips" id="categories" role="group" aria-label="Category"></div>
+        <p id="count" aria-live="polite"></p>
+        <ul id="transactions"></ul>
+      </section>
+    </div>
   </main>
   <script src="app.js"></script>
 </body>

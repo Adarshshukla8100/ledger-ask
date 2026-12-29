@@ -8,7 +8,9 @@ Ask questions about your bank transactions in plain English.
 Claude works out which Java method to call. Java does the lookup and the arithmetic, and the page shows each
 lookup next to the answer so the figures can be checked.
 
-![LedgerAsk answering a question in demo mode](docs/screenshot.png)
+The page also has a monthly spending chart, a searchable transaction list and your recent questions.
+
+![LedgerAsk answering questions in demo mode, next to a spending chart and transaction list](docs/screenshot.png)
 
 All customers and transactions in this project are made up.
 
@@ -48,6 +50,8 @@ All endpoints need a login and only return the logged-in customer's data.
 | `POST /api/ask` | Answers `{"question": "..."}` |
 | `GET /api/accounts` | Balances |
 | `GET /api/transactions` | Filters: `from`, `to`, `category`, `direction`, `merchant`, `minAmount` |
+| `GET /api/spending` | Spending per category for one `month`, such as `2026-11`. The default is last month |
+| `GET /api/me` | The logged-in username |
 | `GET /api/audit` | The customer's last 20 questions |
 
 ## Tests

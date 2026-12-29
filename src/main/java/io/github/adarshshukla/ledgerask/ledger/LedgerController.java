@@ -2,7 +2,9 @@ package io.github.adarshshukla.ledgerask.ledger;
 
 import java.math.BigDecimal;
 import java.security.Principal;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 
 import io.github.adarshshukla.ledgerask.ledger.LedgerService.AccountView;
@@ -19,9 +21,16 @@ import org.springframework.web.bind.annotation.RestController;
 class LedgerController {
 
     private final LedgerService ledger;
+    private final Clock clock;
 
-    LedgerController(LedgerService ledger) {
+    LedgerController(LedgerService ledger, Clock clock) {
         this.ledger = ledger;
+        this.clock = clock;
+    }
+
+    @GetMapping("/api/me")
+    Me me(Principal customer) {
+        return new Me(customer.getName());
     }
 
     @GetMapping("/api/accounts")
@@ -39,6 +48,21 @@ class LedgerController {
             @RequestParam(required = false) BigDecimal minAmount) {
         return ledger.search(customer.getName(),
                 new TransactionFilter(from, to, category, direction, merchant, minAmount));
+    }
+
+    /** Without a month, shows last month, because this month is usually only part-way through. */
+    @GetMapping("/api/spending")
+    Spending spending(Principal customer, @RequestParam(required = false) YearMonth month) {
+        var latest = YearMonth.now(clock);
+        var shown = month == null ? latest.minusMonths(1) : month;
+        return new Spending(shown, latest, ledger.spendingByCategory(customer.getName(), shown));
+    }
+
+    record Me(String username) {
+    }
+
+    /** {@code latest} is the current month, so the page knows where to stop. */
+    record Spending(YearMonth month, YearMonth latest, List<CategoryTotal> categories) {
     }
 
     @ExceptionHandler

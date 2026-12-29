@@ -4,6 +4,7 @@ import io.github.adarshshukla.ledgerask.ledger.CustomerRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.User;
@@ -21,8 +22,13 @@ class SecurityConfig {
     @Bean
     SecurityFilterChain security(HttpSecurity http) throws Exception {
         return http
-                .authorizeHttpRequests(r -> r.anyRequest().authenticated())
-                .formLogin(form -> form.defaultSuccessUrl("/", true))
+                .authorizeHttpRequests(r -> r
+                        .requestMatchers("/login", "/login.html", "/login.js", "/style.css").permitAll()
+                        .anyRequest().authenticated())
+                .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/", true)
+                        // A broken database must not look like a wrong password.
+                        .failureHandler((request, response, e) -> response.sendRedirect(
+                                e instanceof InternalAuthenticationServiceException ? "/login?unavailable" : "/login?error")))
                 .logout(Customizer.withDefaults())
                 // Keeps CSRF protection on while letting the page's JavaScript send the token.
                 .csrf(csrf -> csrf.spa())

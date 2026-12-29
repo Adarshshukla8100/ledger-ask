@@ -2,6 +2,7 @@ package io.github.adarshshukla.ledgerask.ledger;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -28,4 +29,15 @@ public interface LedgerTransactionRepository extends JpaRepository<LedgerTransac
     @Query("select coalesce(sum(t.amount), 0)" + MATCHES)
     BigDecimal total(String username, LocalDate from, LocalDate to, Category category, Direction direction,
             String merchant, BigDecimal minAmount);
+
+    @Query("""
+            select new io.github.adarshshukla.ledgerask.ledger.CategoryTotal(t.category, sum(t.amount))
+            from LedgerTransaction t
+            where t.account.customer.username = :username
+              and t.bookedOn between :from and :to
+              and t.direction = :direction
+            group by t.category
+            order by sum(t.amount) desc, t.category
+            """)
+    List<CategoryTotal> totalsByCategory(String username, LocalDate from, LocalDate to, Direction direction);
 }

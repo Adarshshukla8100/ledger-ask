@@ -2,6 +2,7 @@ package io.github.adarshshukla.ledgerask.ledger;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 
 import org.springframework.data.domain.PageRequest;
@@ -44,6 +45,11 @@ public class LedgerService {
     public BigDecimal totalSpent(String username, TransactionFilter f) {
         return transactions.total(username, f.from(), f.to(), f.category(), Direction.DEBIT, f.merchant(),
                 f.minAmount()).setScale(2);
+    }
+
+    /** Money spent in one month, biggest category first. Categories with no spending are left out. */
+    public List<CategoryTotal> spendingByCategory(String username, YearMonth month) {
+        return transactions.totalsByCategory(username, month.atDay(1), month.atEndOfMonth(), Direction.DEBIT);
     }
 
     public record AccountView(String name, BigDecimal balance) {

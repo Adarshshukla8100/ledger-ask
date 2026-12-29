@@ -1,5 +1,6 @@
 package io.github.adarshshukla.ledgerask;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
@@ -12,8 +13,12 @@ import static org.springframework.security.test.web.servlet.response.SecurityMoc
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
 
 import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.Test;
@@ -97,6 +102,36 @@ class LedgerAskTests {
                 .andExpect(jsonPath("$.matches").value(0));
         mvc.perform(get("/api/transactions").param("merchant", "' or '1'='1").with(user("asha")))
                 .andExpect(jsonPath("$.matches").value(0));
+    }
+
+    @Test
+    void addsUpSpendingByCategoryForOneMonth() throws Exception {
+        // No month given means the last full one, February. The salary received is not spending.
+        mvc.perform(get("/api/spending").with(user("asha"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.month").value("2026-02"))
+                .andExpect(jsonPath("$.latest").value("2026-03"))
+                .andExpect(jsonPath("$.categories[*].category", contains("RENT", "SHOPPING", "FOOD", "TRAVEL")))
+                .andExpect(jsonPath("$.categories[*].total", contains(18000.00, 9298.00, 2760.75, 1845.00)));
+        mvc.perform(get("/api/spending?month=2026-01").with(user("asha")))
+                .andExpect(jsonPath("$.categories[*].total", contains(2499.00, 540.00)));
+        mvc.perform(get("/api/spending").with(user("ravi")))
+                .andExpect(jsonPath("$.categories[*].total", contains(15999.00, 980.00)));
+        mvc.perform(get("/api/spending?month=2020-01").with(user("asha")))
+                .andExpect(jsonPath("$.categories", hasSize(0)));
+        mvc.perform(get("/api/spending?month=soon").with(user("asha"))).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/spending")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void loginPageIsPublicButTheAppIsNot() throws Exception {
+        mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(forwardedUrl("/login.html"));
+        for (var file : List.of("/login.html", "/login.js", "/style.css")) {
+            mvc.perform(get(file)).andExpect(status().isOk());
+        }
+        mvc.perform(get("/").accept(MediaType.TEXT_HTML)).andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/api/me")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me").with(user("asha"))).andExpect(jsonPath("$.username").value("asha"));
+        mvc.perform(formLogin().user("asha").password("wrong")).andExpect(redirectedUrl("/login?error"));
     }
 
     @Test

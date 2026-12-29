@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in to LedgerAsk</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="login">
+  <main>
+    <h1>LedgerAsk</h1>
+    <p>Ask questions about your bank transactions in plain English.</p>
+    <form id="login" method="post" action="/login">
+      <label for="username">Username</label>
+      <input id="username" name="username" required autocomplete="username" autocapitalize="none" spellcheck="false" autofocus>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" required autocomplete="current-password">
+      <label class="show"><input id="show" type="checkbox"> Show password</label>
+      <p id="problem" role="alert"></p>
+      <button disabled>Log in</button>
+    </form>
+    <p class="hint">Demo logins are in the project's README, under "Run it".</p>
+    <noscript>Turn on JavaScript to log in.</noscript>
+  </main>
+  <script src="/login.js"></script>
+</body>
+</html>
