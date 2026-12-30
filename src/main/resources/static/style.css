@@ -71,11 +71,19 @@ details li { overflow-wrap: anywhere; }
 .amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .credit { color: var(--accent); font-weight: 600; }
 
+#period { margin-top: .3rem; font-weight: 600; }
+.dates { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin-top: .6rem; }
+.dates label { flex: 1 1 8.5rem; margin: 0; font-size: .85rem; color: var(--quiet); }
+.dates input { display: block; width: 100%; font-size: 1rem; color: var(--ink); background: var(--page); }
+#totals { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .9rem 0 0; }
+#totals div { padding: .6rem .8rem; border-radius: .5rem; background: var(--page); }
+#totals dt { font-size: .85rem; color: var(--quiet); }
+#totals dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 #merchant { width: 100%; margin-top: .75rem; background: var(--page); }
-#transactions li { display: grid; grid-template-columns: 4rem 1fr auto; gap: .6rem; align-items: baseline; padding: .55rem 0; border-top: 1px solid var(--line); animation: appear .25s both; }
-#transactions time { color: var(--quiet); font-size: .9rem; }
+#transactions li { display: grid; grid-template-columns: 6.4rem 1fr auto; gap: .6rem; align-items: baseline; padding: .55rem 0; border-top: 1px solid var(--line); animation: appear .25s both; }
+#transactions time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .merchant { min-width: 0; overflow-wrap: anywhere; }
-.merchant small { display: block; color: var(--quiet); }
+#transactions small, #recent-list time { display: block; font-size: .85rem; color: var(--quiet); }
 
 .login { min-height: 100vh; display: grid; place-items: center; }
 .login main { display: block; width: min(24rem, 100%); background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: 1.75rem; }

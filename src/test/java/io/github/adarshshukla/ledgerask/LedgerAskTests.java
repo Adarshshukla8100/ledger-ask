@@ -146,7 +146,7 @@ class LedgerAskTests {
         mvc.perform(get("/v3/api-docs").with(user("asha"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.title").value("LedgerAsk API"))
                 .andExpect(jsonPath("$.paths.keys()", containsInAnyOrder("/api/ask", "/api/me", "/api/accounts",
-                        "/api/transactions", "/api/spending", "/api/audit")))
+                        "/api/transactions", "/api/transactions.csv", "/api/totals", "/api/spending", "/api/audit")))
                 // The customer comes from the login, so it must never be offered as a parameter.
                 .andExpect(jsonPath("$.paths['/api/accounts'].get.parameters").doesNotExist());
         mvc.perform(get("/swagger-ui/index.html").with(user("asha"))).andExpect(status().isOk());
@@ -201,6 +201,30 @@ class LedgerAskTests {
         callTool("asha", "findTransactions", "{\"from\":\"2026-03-01\",\"to\":\"2026-02-01\"}")
                 .andExpect(jsonPath("$.result.isError").value(true));
         mvc.perform(get("/api/audit").with(user("asha"))).andExpect(jsonPath("$[0].outcome").value("FAILED"));
+    }
+
+    @Test
+    void totalsCoverOnlyTheDatesAndCustomerAsked() throws Exception {
+        var february = "?from=2026-02-01&to=2026-02-28";
+        mvc.perform(get("/api/totals" + february).with(user("asha")))
+                .andExpect(jsonPath("$.in").value(65000.00)).andExpect(jsonPath("$.out").value(31903.75));
+        mvc.perform(get("/api/totals" + february + "&category=FOOD").with(user("asha")))
+                .andExpect(jsonPath("$.in").value(0.00)).andExpect(jsonPath("$.out").value(2760.75));
+        mvc.perform(get("/api/totals").with(user("nobody"))).andExpect(jsonPath("$.out").value(0.00));
+        mvc.perform(get("/api/totals")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void downloadsTheMatchingTransactionsAsCsv() throws Exception {
+        mvc.perform(get("/api/transactions.csv?from=2026-02-01&to=2026-02-28&category=FOOD").with(user("asha")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", containsString("transactions.csv")))
+                .andExpect(content().string("""
+                        Date,Merchant,Category,Direction,Amount
+                        2026-02-14,"Big Bazaar",FOOD,DEBIT,2310.25
+                        2026-02-04,"Swiggy",FOOD,DEBIT,450.50
+                        """.replace("\n", "\r\n")));
+        mvc.perform(get("/api/transactions.csv")).andExpect(status().isUnauthorized());
     }
 
     @Test

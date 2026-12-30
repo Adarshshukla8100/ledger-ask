@@ -8,7 +8,7 @@ Ask questions about your bank transactions in plain English.
 Claude works out which Java method to call. Java does the lookup and the arithmetic, and the page shows each
 lookup next to the answer so the figures can be checked.
 
-The page also has a monthly spending chart, a searchable transaction list and your recent questions.
+The page also has a monthly spending chart, your recent questions, and a transaction list you can filter by date, category or merchant and download as CSV.
 
 ![LedgerAsk answering questions in demo mode, next to a spending chart and transaction list](docs/screenshot.png)
 

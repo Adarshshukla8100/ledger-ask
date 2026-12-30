@@ -49,9 +49,23 @@
         <div id="chart"></div>
       </section>
       <section aria-labelledby="list-title">
-        <h2 id="list-title">Transactions</h2>
+        <div class="title">
+          <h2 id="list-title">Transactions</h2>
+          <a id="download" download hidden>Download CSV</a>
+        </div>
+        <p id="period" aria-live="polite"></p>
+        <div class="dates">
+          <label>From <input id="from" type="date"></label>
+          <label>To <input id="to" type="date"></label>
+          <button id="all-dates" type="button">All dates</button>
+          <button id="back" type="button" hidden></button>
+        </div>
         <input id="merchant" type="search" aria-label="Search by merchant" placeholder="Search by merchant" autocomplete="off">
         <div class="chips" id="categories" role="group" aria-label="Category"></div>
+        <dl id="totals" hidden>
+          <div><dt>Money in</dt><dd id="money-in"></dd></div>
+          <div><dt>Money out</dt><dd id="money-out"></dd></div>
+        </dl>
         <p id="count" aria-live="polite"></p>
         <ul id="transactions"></ul>
       </section>

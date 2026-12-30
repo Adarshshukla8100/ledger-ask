@@ -1,11 +1,15 @@
 const $ = id => document.getElementById(id);
 const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
-const day = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+// Transaction dates have no time of day, so they are read and shown in UTC to stop them moving by a day.
+const shortDay = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const longDay = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const weekday = new Intl.DateTimeFormat('en-IN', { weekday: 'long', timeZone: 'UTC' });
+const askedAt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const monthName = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const CATEGORIES = ['FOOD', 'SHOPPING', 'TRAVEL', 'RENT', 'BILLS', 'SALARY', 'OTHER'];
 
-const state = { month: null, latest: null, category: null };
+const state = { month: null, latest: null, category: null, from: '', to: '' };
 
 async function api(path, options = {}) {
   const token = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1];
@@ -30,6 +34,7 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+const utc = date => new Date(`${date}T00:00:00Z`);
 const label = category => category[0] + category.slice(1).toLowerCase();
 
 function countUp(node, amount) {
@@ -103,13 +108,19 @@ async function ask(question) {
 }
 
 async function showRecent() {
-  const asked = [...new Set((await load('/api/audit')).filter(entry => entry.mode !== 'mcp').map(entry => entry.question))].slice(0, 5);
+  // Newest first, so the first time a question appears is the last time it was asked.
+  const latest = new Map();
+  for (const entry of await load('/api/audit')) {
+    if (entry.mode !== 'mcp' && !latest.has(entry.question)) latest.set(entry.question, entry.askedAt);
+  }
+  const asked = [...latest].slice(0, 5);
   $('recent').hidden = asked.length === 0;
-  $('recent-list').replaceChildren(...asked.map(question =>
-    el('li', {}, el('button', { type: 'button', textContent: question, onclick: () => ask(question) }))));
+  $('recent-list').replaceChildren(...asked.map(([question, time]) =>
+    el('li', {}, el('button', { type: 'button', onclick: () => ask(question) }, question,
+      el('time', { dateTime: time, textContent: askedAt.format(new Date(time)) })))));
 }
 
-/* Spending and transactions, both for the month on screen */
+/* Spending for one month, and transactions for that month or any other dates */
 
 function range(month) {
   const [year, number] = month.split('-').map(Number);
@@ -128,7 +139,7 @@ async function showSpending(month) {
   if (request !== spendingRequest) return; // a newer month was picked meanwhile
   state.month = spending.month;
   state.latest = spending.latest;
-  const name = monthName.format(new Date(`${state.month}-01T00:00:00Z`));
+  const name = monthName.format(utc(`${state.month}-01`));
   $('month').textContent = name;
   $('later').disabled = state.month >= state.latest;
 
@@ -138,21 +149,36 @@ async function showSpending(month) {
     const fill = el('span', { className: 'fill' });
     fill.style.width = `${Math.max(total / rows[0].total * 100, 1)}%`;
     fill.style.animationDelay = `${i * 70}ms`;
-    const bar = el('button', { type: 'button', className: 'bar', onclick: () => pick(category) },
+    const bar = el('button', { type: 'button', className: 'bar', onclick: () => pick(category, range(state.month)) },
       el('span', { textContent: label(category) }),
       el('span', { className: 'track' }, fill),
       el('span', { className: 'amount', textContent: rupees.format(total) }));
     bar.dataset.category = category;
     return bar;
   }));
+  $('back').textContent = `Back to ${name}`;
   markPicked();
-  await showTransactions();
+  await showDates(range(state.month));
 }
 
-function pick(category) {
+function pick(category, dates = state) {
   state.category = state.category === category ? null : category;
   markPicked();
-  showTransactions().catch(listFailed);
+  showDates(dates).catch(listFailed);
+}
+
+// An empty date means no limit on that side.
+function showDates({ from, to }) {
+  Object.assign(state, { from, to });
+  $('from').value = from;
+  $('to').value = to;
+  return showTransactions();
+}
+
+function periodText({ from, to }) {
+  const [first, last] = [from, to].map(date => date && longDay.format(utc(date)));
+  if (first && last) return first === last ? first : `${first} to ${last}`;
+  return first ? `From ${first}` : last ? `Up to ${last}` : 'All dates';
 }
 
 function markPicked() {
@@ -165,18 +191,33 @@ let listRequest = 0;
 async function showTransactions() {
   if (!state.month) return;
   const request = ++listRequest;
-  const query = new URLSearchParams(range(state.month));
+  const month = range(state.month);
+  $('back').hidden = state.from === month.from && state.to === month.to;
+  $('period').textContent = periodText(state);
+  if (state.from && state.to && state.from > state.to) {
+    $('count').textContent = 'The From date is after the To date. Change one of them.';
+    $('transactions').replaceChildren();
+    $('totals').hidden = $('download').hidden = true;
+    return;
+  }
+  const query = new URLSearchParams();
+  if (state.from) query.set('from', state.from);
+  if (state.to) query.set('to', state.to);
   if (state.category) query.set('category', state.category);
   if ($('merchant').value.trim()) query.set('merchant', $('merchant').value);
-  const { matches, transactions } = await load(`/api/transactions?${query}`);
+  const [{ matches, transactions }, totals] = await Promise.all([load(`/api/transactions?${query}`), load(`/api/totals?${query}`)]);
   if (request !== listRequest) return; // the filters changed meanwhile
-  $('count').textContent = matches === 0 ? 'Nothing matches. Try another category, merchant or month.'
+  $('count').textContent = matches === 0 ? 'Nothing matches. Try other dates, or another category or merchant.'
     : matches > transactions.length ? `Newest ${transactions.length} of ${matches}`
     : `${matches} transaction${matches === 1 ? '' : 's'}`;
+  $('money-in').textContent = rupees.format(totals.in);
+  $('money-out').textContent = rupees.format(totals.out);
+  $('download').href = `/api/transactions.csv?${query}`;
+  $('totals').hidden = $('download').hidden = matches === 0;
   $('transactions').replaceChildren(...transactions.map(t => {
     const credit = t.direction === 'CREDIT';
     return el('li', {},
-      el('time', { dateTime: t.date, textContent: day.format(new Date(`${t.date}T00:00:00Z`)) }),
+      el('time', { dateTime: t.date }, shortDay.format(utc(t.date)), el('small', { textContent: weekday.format(utc(t.date)) })),
       el('span', { className: 'merchant' }, t.merchant, el('small', { textContent: label(t.category) })),
       el('span', { className: credit ? 'amount credit' : 'amount', textContent: (credit ? '+' : '') + rupees.format(t.amount) }));
   }));
@@ -209,6 +250,11 @@ $('merchant').addEventListener('input', () => {
 });
 $('earlier').addEventListener('click', () => showSpending(shift(state.month, -1)).catch(listFailed));
 $('later').addEventListener('click', () => showSpending(shift(state.month, 1)).catch(listFailed));
+for (const id of ['from', 'to']) {
+  $(id).addEventListener('change', () => showDates({ from: $('from').value, to: $('to').value }).catch(listFailed));
+}
+$('all-dates').addEventListener('click', () => showDates({ from: '', to: '' }).catch(listFailed));
+$('back').addEventListener('click', () => showDates(range(state.month)).catch(listFailed));
 $('logout').addEventListener('click', async () => {
   await api('/logout', { method: 'POST' });
   location.href = '/login';
